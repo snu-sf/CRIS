@@ -1,23 +1,45 @@
 {
   "nodes": {
-    "nixpkgs": {
+    "Coqtail-mcp": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
       "locked": {
-        "lastModified": 1780025013,
-        "narHash": "sha256-Cdzqrg+TLlRvm/Oj4dmtw5bknRSAaOBJt2o6HUMMGWg=",
-        "owner": "snu-sf",
-        "repo": "nixpkgs",
-        "rev": "c293bc2e82394849cc87034996090077e160fe62",
+        "lastModified": 1796888156,
+        "narHash": "sha256-1EYvGeROT46RGpiipmkQnZQc9BfkaFxIRZusvbGuDoA=",
+        "owner": "park-sunho",
+        "repo": "Coqtail-mcp",
+        "rev": "47fb5f9bc34fce2be9dc05abc103a60ab78bb6fb",
         "type": "github"
       },
       "original": {
-        "owner": "snu-sf",
-        "ref": "rocq-env-0.2",
+        "owner": "park-sunho",
+        "ref": "main",
+        "repo": "Coqtail-mcp",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796541329,
+        "narHash": "sha256-MUOpxIfAgUwK21CCfOOVW5fUuVQZp0NF0aIqd5iCPYA=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
         "repo": "nixpkgs",
         "type": "github"
       }
     },
     "root": {
       "inputs": {
+        "Coqtail-mcp": "Coqtail-mcp",
         "nixpkgs": "nixpkgs"
       }
     }

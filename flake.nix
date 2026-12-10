@@ -1,50 +1,53 @@
 {
   description = "CRIS development environment";
   inputs = {
-    nixpkgs.url = "github:snu-sf/nixpkgs/rocq-env-0.2";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    Coqtail-mcp = {
+      url = "github:park-sunho/Coqtail-mcp/main";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
     {
       self,
       nixpkgs,
+      Coqtail-mcp,
     }:
     let
       forAllSystems =
         function:
         nixpkgs.lib.genAttrs nixpkgs.lib.systems.flakeExposed (
-          system: function nixpkgs.legacyPackages.${system}
+          system: function system
         );
     in
     {
       devShells = forAllSystems (
-        pkgs:
+        system:
         let
-          coq = pkgs.coq_9_0;
-          coqPackages = pkgs.mkCoqPackages coq;
+          pkgs = nixpkgs.legacyPackages.${system};
+          rocq-core = pkgs.rocq-core_9_0;
+          rocqPackages = pkgs.mkRocqPackages rocq-core;
           callPackage = pkgs.lib.callPackageWith (pkgs // params // set);
           params = {
-            inherit (coqPackages) mkCoqDerivation lib stdlib;
-            inherit (coq) ocamlPackages;
+            inherit (rocqPackages) mkRocqDerivation lib stdlib;
+            inherit (rocqPackages) coq mkCoqDerivation;
           };
           set = {
-            inherit coq;
-            paco = callPackage coqPackages.paco.override { version = "4.2.3"; };
-            ExtLib = callPackage coqPackages.ExtLib.override { version = "0.13.0"; };
-            Ordinal = callPackage coqPackages.Ordinal.override { version = "0.5.6"; };
-            stdpp = callPackage coqPackages.stdpp.override { version = "1.12.0"; };
-            iris = callPackage coqPackages.iris.override { version = "4.4.0"; };
+            inherit rocq-core;
+            paco = callPackage rocqPackages.paco.override { version = "4.2.3"; };
+            ExtLib = callPackage rocqPackages.ExtLib.override { version = "0.13.0"; };
+            Ordinal = callPackage rocqPackages.Ordinal.override { version = "0.5.6"; };
+            stdpp = callPackage rocqPackages.stdpp.override { version = "1.12.0"; };
+            iris = callPackage rocqPackages.iris.override { version = "4.4.0"; rocq-elpi = null; };
           };
         in
         {
           default = pkgs.mkShell {
             buildInputs = pkgs.lib.attrValues set ++ [
-              coqPackages.coq-lsp
-              pkgs.coqtail-mcp
+              rocqPackages.coq-lsp
+              Coqtail-mcp.packages.${system}.coqtail-mcp
             ];
-            shellHook = ''
-              unset COQPATH
-            '';
           };
         }
       );
