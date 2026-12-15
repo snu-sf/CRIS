@@ -5,6 +5,9 @@ release.
 
 ## Unreleased
 
+- Derive behavioral safety of a refinement target from safety of its source
+  in `CRIS.simulations.ctxrefine.Safety`.
+
 - Add the terminal trace `Tr.error` and `Beh.safe` for excluding errors after
   any finite I/O prefix. Existing partial traces ending in `Tr.abort` remain
   valid. The prophecy translation preserves the new observation.
