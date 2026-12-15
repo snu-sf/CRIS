@@ -26,13 +26,23 @@ Module Tr.
   | abort
   | spin
   | hang (e: hangE)
-  | interact (hd : outinE) (tl: t).
+  | interact (hd : outinE) (tl: t)
+  | error.
+
+  (* Only a finite prefix of completed I/O events can lead to an error. *)
+  Inductive has_error : t -> Prop :=
+  | error_here : has_error error
+  | error_interact hd tl (ERR : has_error tl) : has_error (interact hd tl).
 End Tr.
 
 Module Beh.
   Definition t : Type := Tr.t -> Prop.
   Definition improves (src tgt : t) : Prop := tgt <1= src.
 
+  Definition safe (b : t) : Prop := forall tr, b tr -> ~ Tr.has_error tr.
+
+  (* Unlike abort, error has no unconditional rule. Take False admits
+     every trace by sb_take, including error. Choose False does not. *)
 Section BEHAVES.
 
   Local Notation L := (itree coreE Any.t).
