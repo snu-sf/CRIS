@@ -5,6 +5,15 @@ release.
 
 ## Unreleased
 
+- Add tamed atomic specifications and proof rules in `TameAtomic`
+  and `TameAtomicProph`, with support for local invariants in `LocalWInv`.
+
+- Extend the helping protocol with `prehelp` and update the helping
+  simulation proofs and tactics.
+
+- Add `cSimpl in H` for hypothesis-local simplification and improve
+  function lookup and symbolic membership normalization.
+
 - Add the terminal trace `Tr.error` and `Beh.safe` for excluding errors after
   any finite I/O prefix. `Beh.improves_safe` transfers safety along trace
   inclusion. Existing partial traces ending in `Tr.abort` remain
