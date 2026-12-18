@@ -90,6 +90,7 @@ Module ExTr.
   Variant _op: Type :=
   | _done (retv : Any.t)
   | _abort
+  | _error
   | _hang (e: hangE)
   | _interact (hd : outinE)
   | _tau
@@ -102,6 +103,7 @@ Module ExTr.
       match op with
       | _done _ => fin 0
       | _abort => fin 0
+      | _error => fin 0
       | _hang _ => fin 0
       | _interact _ => fin 1
       | _tau => fin 1
@@ -124,6 +126,8 @@ Module ExTr.
 
   Definition abort : t := ExCoU.cfold (ExCoU.ccons _abort void_recT).
 
+  Definition error : t := ExCoU.cfold (ExCoU.ccons _error void_recT).
+
   Definition hang : hangE -> t := fun hange => ExCoU.cfold (ExCoU.ccons (_hang hange) void_recT).
 
   Definition interact : outinE -> t -> t := fun hange tl => ExCoU.cfold (ExCoU.ccons (_interact hange) (λ _, tl)).
@@ -139,6 +143,7 @@ Module ExTr.
     match extr with
     | ExCoU.cfold (ExCoU.ccons (_done retv) _) => done retv
     | ExCoU.cfold (ExCoU.ccons _abort _) => abort
+    | ExCoU.cfold (ExCoU.ccons _error _) => error
     | ExCoU.cfold (ExCoU.ccons (_hang e) _) => hang e
     | ExCoU.cfold (ExCoU.ccons (_interact hd) args) => interact hd (args 0%fin)
     | ExCoU.cfold (ExCoU.ccons _tau args) => tau (args 0%fin)
@@ -149,6 +154,7 @@ Module ExTr.
     destruct extr, c, op.
     - unfold done. repeat f_equal. extensionality x. ss. depdes x.
     - unfold abort. repeat f_equal. extensionality x. ss. depdes x.
+    - unfold error. repeat f_equal. extensionality x. ss. depdes x.
     - unfold hang. repeat f_equal. extensionality x. ss. depdes x.
     - unfold interact. repeat f_equal. extensionality x. ss.
       depdes x; auto. depdes x; auto.
@@ -242,6 +248,9 @@ Section ETO.
   | eto_abort
       obs
     : _extrace_obs_stream_relation id Pr coself (ExTr.abort) obs
+  | eto_error
+      obs
+    : _extrace_obs_stream_relation id Pr coself (ExTr.error) obs
   | eto_hang
       fn I args obs
     : _extrace_obs_stream_relation id Pr coself (ExTr.hang (@obs_hang fn I args)) obs
@@ -317,6 +326,9 @@ Section ETO.
   | eto_adeq_abort
       obs
     : _eto_adeq_rel id Pr coself (ExTr.abort) obs
+  | eto_adeq_error
+      obs
+    : _eto_adeq_rel id Pr coself (ExTr.error) obs
   | eto_adeq_hang
       fn I args obs
     : _eto_adeq_rel id Pr coself (ExTr.hang (@obs_hang fn I args)) obs
@@ -403,6 +415,8 @@ Section ETO.
     : et_step id Pr (ExTr.done retv)
   | et_step_abort
     : et_step id Pr (ExTr.abort)
+  | et_step_error
+    : et_step id Pr (ExTr.error)
   | et_step_hang
       fn I args
     : et_step id Pr (ExTr.hang (@obs_hang fn I args))
@@ -549,6 +563,9 @@ Section TREXTRREL.
   | extr_abort
   : _tr_extr_relationF coself self (Tr.abort) (ExTr.abort)
   
+  | extr_error
+  : _tr_extr_relationF coself self (Tr.error) (ExTr.error)
+
   | extr_hang fn I (args : I)
   : _tr_extr_relationF coself self (Tr.hang (@obs_hang fn I args)) (ExTr.hang (@obs_hang (prefix_io +:+ fn) I args))
   
@@ -737,6 +754,8 @@ Section TREXTRREL.
         ExCoU.ccons (ExTr._done retv) ExTr.void_recT
     | inl ExTr._abort =>
         ExCoU.ccons ExTr._abort ExTr.void_recT
+    | inl ExTr._error =>
+        ExCoU.ccons ExTr._error ExTr.void_recT
     | inl (ExTr._hang hange) =>
         ExCoU.ccons (ExTr._hang hange) ExTr.void_recT
     | inl (ExTr._interact outine) =>
@@ -838,6 +857,9 @@ Section TREXTRREL.
 
   | beh_adeq_ub_abort
     : beh_adeq_rel ([], inr Tr.abort) (ExCoU.ccons ExTr._abort ExTr.void_recT)
+
+  | beh_adeq_ub_error
+    : beh_adeq_rel ([], inr Tr.error) (ExCoU.ccons ExTr._error ExTr.void_recT)
 
   | beh_adeq_ub_spin
     : beh_adeq_rel ([], inr Tr.spin) (ExCoU.ccons ExTr._tau (λ _, ([], inr Tr.spin)))

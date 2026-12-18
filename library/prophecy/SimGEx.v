@@ -169,6 +169,42 @@ Section SIMG.
     eapply simg_ex_adequacy_ret_aux; try (by left; refl); eauto; i. des. clarify.
   Qed.
 
+  (* No target step generates error. Only source steps and progress
+     are possible until the source admits the trace via an empty Take. *)
+  Lemma simg_ex_adequacy_error_aux
+    pt'
+    (PRE: ∀ ps pt itr_src itr_tgt
+            (LE: pt' = true /\ pt = false)
+            (SIM: simg_ex ps pt ExTr.error itr_src itr_tgt),
+        Beh.of_itree itr_src Tr.error)
+    ps pt itr_src itr_tgt
+    (LE: pt = true -> pt' = true)
+    (SIM: simg_ex ps pt ExTr.error itr_src itr_tgt)
+    :
+    Beh.of_itree itr_src Tr.error.
+  Proof.
+    remember ExTr.error as extr eqn: EQ in SIM.
+    revert LE EQ. pattern ps, pt, extr, itr_src, itr_tgt.
+    eapply simg_ex_ind, SIM. clear - PRE.
+    intros ps pt extr itr_src itr_tgt SIM LE EQ. subst.
+    depdes SIM.
+    - des. pfold. econs. econs. pfold_reverse. apply SIM0; eauto.
+    - des. pfold. econs. econs. exists x. pfold_reverse. apply SIM0; eauto.
+    - des. pfold. econs. econs. i. specialize (SIM x). des. pfold_reverse.
+      apply SIM0; eauto.
+    - eapply PRE; eauto.
+  Qed.
+
+  Lemma simg_ex_adequacy_error
+    ps pt itr_src itr_tgt
+    (SIM: simg_ex ps pt ExTr.error itr_src itr_tgt)
+    :
+    Beh.of_itree itr_src Tr.error.
+  Proof.
+    eapply simg_ex_adequacy_error_aux; try (by left; refl); eauto; i. des. clarify.
+    eapply simg_ex_adequacy_error_aux; try (by left; refl); eauto; i. des. clarify.
+  Qed.
+
   Local Arguments String.append /.
 
   Lemma simg_ex_adequacy_hang_aux
@@ -505,6 +541,7 @@ Section SIMG.
     depdes PR; des; hdes.
     - eapply paco2_mon; try eapply simg_ex_adequacy_ret; eauto; ss.
     - pstep. econs. econs.
+    - eapply paco2_mon; try eapply simg_ex_adequacy_error; eauto; ss.
     - eapply paco2_mon; try eapply simg_ex_adequacy_hang; eauto; ss.
     - eapply paco2_mon; try eapply simg_ex_adequacy_interact_normal; eauto; ss.
     - eapply paco2_mon; try eapply simg_ex_adequacy_spin; eauto; ss.

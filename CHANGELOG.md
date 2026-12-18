@@ -5,6 +5,11 @@ release.
 
 ## Unreleased
 
+- Add the terminal trace `Tr.error` and `Beh.safe` for excluding errors after
+  any finite I/O prefix. `Beh.improves_safe` transfers safety along trace
+  inclusion. Existing partial traces ending in `Tr.abort` remain
+  valid. The prophecy translation preserves the new observation.
+
 - Remove contextuality parameters from `msim`, `isim`, and `isim_fsem`.
   `ISim.sim_fun` now quantifies over function-map extensions for open
   simulations and equal maps for closed simulations. Context extension follows
