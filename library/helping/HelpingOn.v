@@ -26,13 +26,31 @@ Module HelpingOn. Section HelpingOn.
     end.
   #[global] Typeclasses Opaque try_run.
 
+  Definition prehelp_step (mn : string) (N : option namespace) (_ : unit) :
+      itree crisE (unit + unit) :=
+    𝒴@{N};;;
+    'again : bool <- trigger (Choose bool);;
+    if again then
+      'selected : bool <- trigger (Choose bool);;
+      (if selected then
+         trigger (Call (Helping.help mn) N↑)
+       else tau;; Ret tt↑);;;
+      Ret (inl ())
+    else Ret (inr ()).
+  #[global] Typeclasses Opaque prehelp_step.
+
+  Definition prehelp (mn : string) (N : option namespace) :
+      itree crisE unit :=
+    ITree.iter (prehelp_step mn N) ().
+  #[global] Typeclasses Opaque prehelp.
+
   Definition run (mn : string)
       (jobcode : SAny.t → itree crisE (SAny.t + SAny.t)) : Any.t → itree crisE Any.t :=
     λ arg,
       '(N, arg) : option namespace * SAny.t <- arg↓?;;
       reqid <- trigger (Take nat);;
       trigger (Assume (HelpPend reqid N arg));;;
-      𝒴@{N};;;
+      prehelp mn N;;;
       try_run mn jobcode reqid.
   #[global] Typeclasses Opaque run.
 
@@ -41,16 +59,24 @@ Module HelpingOn. Section HelpingOn.
     λ arg,
       'Nhelp : option namespace <- arg↓?;;
       reqid <- trigger (Choose nat);;
-      N <- trigger (Choose (option namespace));;
-      jobarg <- trigger (Choose SAny.t);;
-      trigger (Guarantee (HelpPend reqid N jobarg));;;
-      option_Guarantee Nhelp;;;
-      option_Assume N;;;
-      ret <- ITree.iter (λ arg, 𝒴@{N};;; SB.sandbox msk_pure (jobcode arg)) jobarg;;
-      option_Guarantee N;;;
-      option_Assume Nhelp;;;
-      trigger (Assume (HelpDone reqid ret));;;
-      Ret tt↑.
+      oret <- trigger (Choose (option SAny.t));;
+      match oret with
+      | Some ret =>
+          trigger (Guarantee (HelpDone reqid ret));;;
+          Ret tt↑
+      | None =>
+          N <- trigger (Choose (option namespace));;
+          jobarg <- trigger (Choose SAny.t);;
+          trigger (Guarantee (HelpPend reqid N jobarg));;;
+          option_Guarantee Nhelp;;;
+          option_Assume N;;;
+          ret <- ITree.iter
+            (λ arg, 𝒴@{N};;; SB.sandbox msk_pure (jobcode arg)) jobarg;;
+          option_Guarantee N;;;
+          option_Assume Nhelp;;;
+          trigger (Assume (HelpDone reqid ret));;;
+          Ret tt↑
+      end.
   #[global] Typeclasses Opaque help.
 
   Definition fnsems (mn : string)

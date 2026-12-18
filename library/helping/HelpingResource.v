@@ -43,6 +43,16 @@ Section resource.
     SLRed n (syn_Help n reqid df st) (Help reqid df st).
   Proof. solve_sl_red. Qed.
 
+  Lemma Help_agree reqid df1 df2 st1 st2 :
+    Help reqid df1 st1 -∗ Help reqid df2 st2 -∗ ⌜st1 = st2⌝.
+  Proof.
+    rewrite /Help. iIntros "H1 H2".
+    iCombine "H1 H2" gives %[_ Hvalid]. iPureIntro.
+    move: Hvalid. rewrite /= -Some_op Some_valid.
+    intros [_ Hvalid]%gmap_view_frag_op_valid.
+    by apply (@to_agree_op_valid _ (leibnizO help_state)) in Hvalid.
+  Qed.
+
   Definition HelpPend (reqid : nat) (N : option namespace) (arg : SAny.t) : iProp Σ :=
     Help reqid (DfracOwn 1) (Pend N arg).
 
@@ -62,6 +72,14 @@ Section resource.
   Global Instance SLRed_HelpDone n reqid ret :
     SLRed n (syn_HelpDone n reqid ret) (HelpDone reqid ret).
   Proof. solve_sl_red. Qed.
+
+  Lemma HelpPend_Done_exclusive reqid N arg ret :
+    HelpPend reqid N arg -∗ HelpDone reqid ret -∗ False.
+  Proof.
+    iIntros "Hpend Hdone".
+    iPoseProof (Help_agree with "Hpend Hdone") as "%Heq".
+    inversion Heq.
+  Qed.
 
   Lemma Help_persist reqid q st :
     Help reqid (DfracOwn q) st ==∗ Help reqid DfracDiscarded st.

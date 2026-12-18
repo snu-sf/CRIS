@@ -79,8 +79,10 @@ Qed.
 Global Hint Resolve map_lookup_result_empty : fnsem_lookup.
 Global Hint Extern 5 (MapLookupResult (<[_ := _]> _) _ _) =>
   lazymatch goal with
-  | |- MapLookupResult (<[?k := ?v]> ?m) ?k _ =>
-      exact (map_lookup_result_insert_hit m k v)
+  | |- MapLookupResult (<[?k1 := ?v]> ?m) ?k _ =>
+      (* Call normalization may unfold a key that the map keeps as an alias. *)
+      unify k k1;
+      exact (map_lookup_result_insert_hit m k1 v)
   end : fnsem_lookup.
 Global Hint Extern 10 (MapLookupResult (<[_ := _]> _) _ _) =>
   lazymatch goal with
@@ -112,6 +114,7 @@ Global Hint Extern 30
       | gmap _ ?A =>
           let r := open_constr:(_ : option A) in
           notypeclasses refine
-            (@fnsem_lookup_result_to_mod _ _ _ _ _ _ _ _ sp m fn r _)
+            (@fnsem_lookup_result_to_mod _ _ _ _ _ _ _ _ sp m fn r _);
+          cbn [SMod.fnsems]
       end
   end : fnsem_lookup.

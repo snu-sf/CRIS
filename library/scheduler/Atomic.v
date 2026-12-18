@@ -703,6 +703,66 @@ Proof using.
   repeat f_equal; extensionalities; symmetry; etrans; first hnorm_itr; reflexivity.
 Qed.
 
+Lemma atomic_update_src_abort_sem
+    `{!crisG Γ Σ α β τ Hinv Hsub, !stateGS Σ}
+    {X R_mid : Type}
+    (N : namespace)
+    (αP : X → iProp Σ)
+    (αQ : X → Any.t → iProp Σ)
+    (fl_s fl_t : gmap fname (Any.t → itree crisE Any.t))
+    (Ist : iProp Σ)
+    (ps pt : bool)
+    (E : coPset)
+    g {R_s R_t} RR
+    (ktr_s : _ → itree crisE R_s)
+    (itr_t : itree crisE R_mid)
+    (ktr_t : R_mid → itree crisE R_t)
+    (msk_s : emask)
+    (sp_s : specmap) :
+  (∀ x_s,
+    αP x_s -∗
+    wsim fl_s fl_t Ist (E, E) g unit R_mid
+      (λ _ ret_t,
+        (∃ ret_s, αQ x_s ret_s ∗
+          wsim fl_s fl_t Ist (∅, ∅) g R_s R_t RR true false
+            (⇓sbox(msk_s) (⇓smod(sp_s) 𝒴@{Some N});;;
+             ktr_s (ret_s, x_s))
+            (ktr_t ret_t)) ∨
+        (αP x_s ∗
+          wsim fl_s fl_t Ist (∅, ∅) g R_s R_t RR true false
+            (⇓sbox(msk_s) (⇓smod(sp_s)
+              (<<{ ∀∀ x, αP x, ∃∃ ret, αQ x ret }>> @ N)) >>= ktr_s)
+            (ktr_t ret_t)))
+      true pt
+      (Ret tt)
+      itr_t) -∗
+  wsim fl_s fl_t Ist (E, E) g R_s R_t RR ps pt
+    (⇓sbox(msk_s) (⇓smod(sp_s)
+      (<<{ ∀∀ x, αP x, ∃∃ ret, αQ x ret }>> @ N)) >>= ktr_s)
+    (itr_t >>= ktr_t).
+Proof using.
+  iIntros "SIM".
+  rewrite /atomic_update_sem unfold_yield_namespace_iter.
+  cNormS. iApply wsim_yield_namespace_src.
+  rewrite /atomic_try. cStepsS.
+  case_match; cStepsS; ss. case_match; cStepsS; ss.
+  iPoseProof ("SIM" with "ASM") as "SIM".
+  prependRetS tt. iApply (wsim_bind with "[SIM]").
+  iSplitL "SIM"; first iFrame.
+  iIntros ([] ret_t) "POST".
+  iDestruct "POST" as "[[%ret_s [AQ SIM]] | [AP SIM]]".
+  - try rewrite orb_true_r. cForceS (inr ret_s). cStepsS.
+    cForceS; iFrame "AQ". cStepsS.
+    eapply eq_ind; first iApply "SIM".
+    repeat f_equal; extensionalities; symmetry; etrans; first hnorm_itr; reflexivity.
+  - try rewrite orb_true_r. cForceS (inl tt). cStepsS.
+    cForceS; iFrame "AP". cStepsS.
+    eapply eq_ind; first iApply "SIM".
+    repeat f_equal; extensionalities.
+    rewrite <- (unfold_yield_namespace_iter (Some N) (λ _, atomic_try αP αQ) tt).
+    reflexivity.
+Qed.
+
 Lemma yield_iter_prepend_yield_src
     `{!crisG Γ Σ α β τ Hinv Hsub, !stateGS Σ}
     {I R : Type} (body : I → itree _ (I + R)) (arg : I)

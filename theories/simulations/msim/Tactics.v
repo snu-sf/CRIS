@@ -53,6 +53,34 @@ Ltac cSimpl_des :=
     end);
   ss.
 
+(** [cSimpl in H] only normalizes [H].  It leaves the resulting equalities
+    in the context instead of substituting them globally. *)
+Ltac cSimpl_in H :=
+  repeat first
+    [ progress (rewrite -> !Any.pair_split in H)
+    | progress (rewrite -> !Any.upcast_downcast in H)
+    | progress (rewrite -> !SAny.pair_split in H)
+    | progress (rewrite -> !SAny.upcast_downcast in H)
+    | match type of H with
+      | Any.downcast _ = Some _ =>
+          apply Any.downcast_upcast in H
+      | Any.upcast _ = Any.upcast _ =>
+          first
+            [ apply Any.upcast_inj in H as [_ H]; eapply JMeq_eq in H
+            | apply Any.upcast_inj in H ]
+      | SAny.downcast _ = Some _ =>
+          apply SAny.downcast_upcast in H
+      | SAny.upcast _ = SAny.upcast _ =>
+          first
+            [ apply SAny.upcast_inj in H as [_ H]; eapply JMeq_eq in H
+            | apply SAny.upcast_inj in H ]
+      | Some _ = Some _ => injection H as H
+      | (_, _) = (_, _) => apply pair_equal_spec in H
+      end
+    ].
+
+Tactic Notation "cSimpl" "in" hyp(H) := cSimpl_in H.
+
 Ltac cSimpl :=
   (hrepeat do 1 match goal with
      | [|- context[environments.Esnoc _ ?H (True%I)]] => iClear H

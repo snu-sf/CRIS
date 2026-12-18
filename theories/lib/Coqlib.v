@@ -33,6 +33,8 @@ Global Program Instance incl_PreOrder {A} : PreOrder (@incl A).
 Next Obligation. ii. ss. Qed.
 Next Obligation. ii. eauto. Qed.
 
+Notation top1 := (fun _ => True).
+
 Hint Unfold Basics.compose : core.
 
 Hint Unfold flip : core.

@@ -1,6 +1,6 @@
 From CRIS.common Require Import CRIS.
 From CRIS.helping Require Export HelpingOn HelpingOff HelpingResource.
-From CRIS.scheduler Require Import SchHeader SchI SchA.
+From CRIS.scheduler Require Import SchHeader SchI SchA SchTactics.
 From iris.algebra Require Import coPset.
 
 #[local] Existing Instance helpingG.
@@ -44,6 +44,154 @@ Section resource.
     Context (jobs : SAny.t → itree crisE (SAny.t + SAny.t)).
     Context (mn : string) (sp : specmap).
 
+    (* move to SchTactics.v *)
+    Local Lemma wsim_srel_src
+        (Ist : iProp Σ) (ps pt : bool)
+        {Q_s Q_t : Type} (QQ : retr_type Σ Q_s Q_t)
+        E1 E2 g (i_rew i_org : itree crisE Q_s) (i_t : itree crisE Q_t) :
+      srel _ false i_rew i_org →
+      wsim fl_s fl_t Ist (E1, E2) g Q_s Q_t QQ ps pt i_rew i_t -∗
+      wsim fl_s fl_t Ist (E1, E2) g Q_s Q_t QQ ps pt i_org i_t.
+    Proof.
+      Local Transparent isim.
+      iIntros (SREL) "SIM".
+      iApply wsim_unfold; iIntros "W".
+      iPoseProof (wsim_fold with "[W SIM]") as "SIM"; iFrame.
+      iPoseProof (wsim_isim with "SIM") as "SIM".
+      iApply isim_wsim. iIntros "W".
+      iPoseProof ("SIM" with "W") as "SIM".
+      iStopProof. split. intros x wfx Hsim.
+      guclo msim_srelC_spec.
+      { apply MSim._msim_mon. }
+      econs; eauto.
+    Qed.
+
+    Local Lemma srel_refl {R} (p : bool) (i : itree crisE R) :
+      srel R p i i.
+    Proof.
+      ginit.
+      { exact _srel_mon. }
+      { exact (cpn4_wcompat _srel_mon). }
+      guclo srel_eqC_spec.
+      { exact _srel_mon. }
+      econs.
+    Qed.
+
+    Local Lemma srel_choose_r_eq {X R} (x : X) (k : X → itree crisE R) :
+      srel R false (k x) (y <- trigger (Choose X);; k y).
+    Proof.
+      ginit.
+      { exact _srel_mon. }
+      { exact (cpn4_wcompat _srel_mon). }
+      gstep.
+      { exact _srel_mon. }
+      econstructor. eapply srel_def_choose_r; first done. exists x.
+      pose proof (srel_refl true (k x)) as EQ.
+      pose proof (paco4_unfold _srel_mon EQ) as EQ'.
+      eapply _srel_mon_auto; [exact EQ'|].
+      intros ???? [REL|REL].
+      { eapply gpaco4_final; [exact _srel_mon|]. right. exact REL. }
+      contradiction.
+    Qed.
+
+    Local Lemma sbox_smod_choose (msk : emask) (X : Type) :
+      SB.sandbox msk (SModTr.trans sp (trigger (Choose X))) =
+        trigger (Choose X).
+    Proof.
+      rewrite (SRed.core sp X (Choose X)) trigger_vis SBRed.vis
+        /SB.msk_default /= orb_true_r.
+      assert (Hret : (λ y : X, SB.sandbox msk (Ret y)) = (λ y : X, Ret y)).
+      { extensionality y. apply SBRed.ret. }
+      rewrite Hret -trigger_vis. reflexivity.
+    Qed.
+
+    Local Lemma srel_sbox_smod_choose_r_eq {X R}
+        (msk : emask) (x : X) (k : X → itree crisE R) :
+      srel R false
+        (SB.sandbox msk (SModTr.trans sp (k x)))
+        (SB.sandbox msk
+          (SModTr.trans sp (y <- trigger (Choose X);; k y))).
+    Proof.
+      rewrite SRed.bind SBRed.bind sbox_smod_choose.
+      exact (srel_choose_r_eq x
+        (λ y, SB.sandbox msk (SModTr.trans sp (k y)))).
+    Qed.
+
+    Local Lemma srel_bind_same_k {X R}
+        (i_rew i_org : itree crisE X) (k : X → itree crisE R) :
+      srel X false i_rew i_org →
+      srel R false (i_rew >>= k) (i_org >>= k).
+    Proof.
+      intros SIM. ginit.
+      { exact _srel_mon. }
+      { exact (cpn4_wcompat _srel_mon). }
+      guclo srel_bindC_spec.
+      { exact _srel_mon. }
+      econs.
+      { gfinal.
+        { exact _srel_mon. }
+        right. exact SIM. }
+      intro x. guclo srel_eqC_spec.
+      { exact _srel_mon. }
+      econs.
+    Qed.
+
+    Local Lemma srel_prehelp_zero
+        (msk : emask) (N : option namespace) (reqid : nat) :
+      srel Any.t false
+        (SB.sandbox msk
+          (SModTr.trans sp
+            (𝒴@{N};;; HelpingOn.try_run mn jobs reqid)))
+        (SB.sandbox msk
+          (SModTr.trans sp
+            (HelpingOn.prehelp mn N;;;
+             HelpingOn.try_run mn jobs reqid))).
+    Proof.
+      rewrite /HelpingOn.prehelp unfold_iter /HelpingOn.prehelp_step.
+      rewrite !SRed.bind !SBRed.bind.
+      rewrite !bind_bind.
+      eapply srel_bind_cont; first reflexivity. intro u.
+      left. rewrite !sbox_smod_choose.
+      lazymatch goal with
+      | |- paco4 _srel bot4 _ false ?lhs (ITree.bind ?head ?k) =>
+          replace lhs with (k false) at 1;
+          [exact (srel_choose_r_eq false k)|]
+      end.
+      cbn.
+      rewrite (SRed.ret sp (unit + unit)%type (inr ()))
+        (SBRed.ret msk (inr ())).
+      ired. rewrite (SRed.ret sp unit tt) (SBRed.ret msk tt). ired. reflexivity.
+    Qed.
+
+    Lemma wsim_helping_run_open
+        (Ist : iProp Σ)
+        (ps pt : bool)
+        (N : option namespace)
+        (parg : SAny.t)
+        k_s k_t E1 E2 g :
+      fl_s !! funid (Helping.run mn) =
+        Some (SB.sandbox_body
+          (msk_scp (HelpingOn.scopes mn) msk_true,
+            (SModTr.trans_fnsem sp (None, HelpingOn.run mn jobs)))) →
+      (∀ reqid,
+        HelpPend reqid N parg -∗
+        wsim fl_s fl_t Ist (E1, E2) g R_s R_t RR true pt
+          (x <- SB.sandbox (msk_scp (HelpingOn.scopes mn) msk_true)
+            (SModTr.trans sp
+              (HelpingOn.prehelp mn N;;;
+               HelpingOn.try_run mn jobs reqid));;
+          tau;; k_s x)
+          k_t) -∗
+      wsim fl_s fl_t Ist (E1, E2) g R_s R_t RR ps pt
+        (x <- trigger (Call (Helping.run mn) (N, parg)↑);; k_s x)
+        k_t.
+    Proof.
+      iIntros (Hfind) "K".
+      cInlineS. cStepsS. rewrite /HelpingOn.run. cStepsS.
+      replace_s; last iApply ("K" with "ASM").
+      symmetry; etrans; first hnorm_itr; grind.
+    Qed.
+
     Lemma wsim_helping_run
         (Ist : iProp Σ)
         (ps pt : bool)
@@ -68,7 +216,9 @@ Section resource.
     Proof.
       iIntros (Hfind) "K".
       cInlineS. cStepsS. rewrite /HelpingOn.run. cStepsS.
-      replace_s; last iApply ("K" with "ASM").
+      replace_s; last (iApply wsim_srel_src;
+        [eapply srel_bind_same_k; apply srel_prehelp_zero
+        |iApply ("K" with "ASM")]).
       symmetry; etrans; first hnorm_itr; grind.
     Qed.
 
@@ -104,6 +254,38 @@ Section resource.
       iDestruct "Q" as "[W K]".
       iApply wsim_fold; iFrame "W". cStepsS.
       iApply ("K" with "ASM").
+    Qed.
+
+    Lemma wsim_helping_pend_try_run_tail
+        (reqid : nat) (N : option namespace) (arg : SAny.t)
+        (Irun Iambient : iProp Σ)
+        (ps pt : bool)
+        (ktr_s : Any.t → itree crisE R_s)
+        {R} (itr_t : itree crisE R) (ktr_t : R → itree crisE R_t)
+        E1 E2 g :
+      HelpPend reqid N arg -∗
+      Irun -∗
+      (Irun -∗
+        wsim fl_s fl_t Iambient (E1, E2) g R_s R_t RR true pt
+          (ret <- ⇓sbox(msk_scp (HelpingOn.scopes mn) msk_true)
+            (⇓smod(sp)
+              (ITree.iter
+                (λ arg, 𝒴@{N};;; ⇓sbox(msk_pure) (jobs arg)) arg));;
+          x_ <- ⇓sbox(msk_scp (HelpingOn.scopes mn) msk_true)
+            (⇓smod(sp)
+              (trigger (Assume (HelpDone reqid ret));;; Ret ret↑));;
+          ktr_s x_)
+          (itr_t >>= ktr_t)) -∗
+      wsim fl_s fl_t Iambient (E1, E2) g R_s R_t RR ps pt
+        (x_ <- ⇓sbox(msk_scp (HelpingOn.scopes mn) msk_true)
+          (⇓smod(sp) (HelpingOn.try_run mn jobs reqid));;
+        ktr_s x_)
+        (itr_t >>= ktr_t).
+    Proof.
+      iIntros "Pend Irun SIM".
+      rewrite /HelpingOn.try_run. cForceS None. cForceS N. cForceS arg.
+      cForceS. iFrame "Pend". cStepsS.
+      iApply ("SIM" with "Irun").
     Qed.
 
     Lemma wsim_HelpDone_try_run
@@ -154,7 +336,7 @@ Section resource.
     Proof.
       iIntros "Tkn [%n SIM]".
       rewrite /HelpingOn.help. cStepsS.
-      cForceS reqid. cForceS (Some N2). cForceS arg.
+      cForceS reqid. cForceS None. cForceS (Some N2). cForceS arg.
       cForceS. iFrame "Tkn". cStepsS.
       iMod "SIM" as "SIM".
       cForceS; iSplitL ""; first done. cStepsS.
@@ -163,6 +345,112 @@ Section resource.
       iApply wsim_fold; iFrame "W".
       cForceS; iSplitL ""; first done. cStepsS.
       iApply ("K" with "ASM''").
+    Qed.
+
+    Lemma wsim_helping_help_none
+        (reqid : nat) (arg : SAny.t)
+        (Irun Iambient : iProp Σ)
+        (g : WSim.rel)
+        (ps pt : bool)
+        (ktr_s : Any.t → itree crisE R_s)
+        {R} (itr_t : itree crisE R) (ktr_t : R → itree crisE R_t)
+        E1 E2 :
+      HelpPend reqid (None : option namespace) arg -∗
+      Irun -∗
+      (Irun -∗
+        wsim fl_s fl_t Iambient (E1, E2) g SAny.t R
+          (λ r_s r_t,
+            Irun ∗ winv (E1, E2) ∗
+            (HelpDone reqid r_s -∗ Irun -∗
+              wsim fl_s fl_t Iambient (E1, E2) g R_s R_t RR true false
+                (ktr_s ()↑) (ktr_t r_t)))
+          true pt
+          (⇓sbox(msk_scp (HelpingOn.scopes mn) msk_true)
+            (⇓smod(sp)
+              (ITree.iter
+                (λ arg,
+                  𝒴@{(None : option namespace)};;;
+                  ⇓sbox(msk_pure) (jobs arg)) arg)))
+          itr_t) -∗
+      wsim fl_s fl_t Iambient (E1, E2) g R_s R_t RR ps pt
+        (x_ <- ⇓sbox(msk_scp (HelpingOn.scopes mn) msk_true)
+          (⇓smod(sp)
+            (HelpingOn.help mn jobs (None : option namespace)↑));;
+        ktr_s x_)
+        (itr_t >>= ktr_t).
+    Proof.
+      iIntros "Pend Irun SIM".
+      rewrite /HelpingOn.help. cStepsS.
+      cForceS reqid. cForceS None.
+      cForceS (None : option namespace). cForceS arg.
+      cForceS. iFrame "Pend". cStepsS.
+      iPoseProof ("SIM" with "Irun") as "SIM".
+      cBind _ "SIM" as (??) "Q".
+      iDestruct "Q" as "[Irun [W K]]".
+      iApply wsim_fold; iFrame "W". cStepsS.
+      iApply ("K" with "ASM Irun").
+    Qed.
+
+    Lemma wsim_helping_help_none_stateless
+        (reqid : nat) (arg : SAny.t)
+        (Ist : iProp Σ)
+        (g : WSim.rel)
+        (ps pt : bool)
+        (ktr_s : Any.t → itree crisE R_s)
+        {R} (itr_t : itree crisE R) (ktr_t : R → itree crisE R_t)
+        E1 E2 :
+      HelpPend reqid (None : option namespace) arg -∗
+      wsim fl_s fl_t Ist (E1, E2) g SAny.t R
+        (λ r_s r_t,
+          winv (E1, E2) ∗
+          (HelpDone reqid r_s -∗
+            wsim fl_s fl_t Ist (E1, E2) g R_s R_t RR true false
+              (ktr_s ()↑) (ktr_t r_t)))
+        true pt
+        (⇓sbox(msk_scp (HelpingOn.scopes mn) msk_true)
+          (⇓smod(sp)
+            (ITree.iter
+              (λ arg,
+                𝒴@{(None : option namespace)};;;
+                ⇓sbox(msk_pure) (jobs arg)) arg)))
+        itr_t -∗
+      wsim fl_s fl_t Ist (E1, E2) g R_s R_t RR ps pt
+        (x_ <- ⇓sbox(msk_scp (HelpingOn.scopes mn) msk_true)
+          (⇓smod(sp)
+            (HelpingOn.help mn jobs (None : option namespace)↑));;
+        ktr_s x_)
+        (itr_t >>= ktr_t).
+    Proof.
+      iIntros "Pend SIM".
+      rewrite /HelpingOn.help. cStepsS.
+      cForceS reqid. cForceS None.
+      cForceS (None : option namespace). cForceS arg.
+      cForceS. iFrame "Pend". cStepsS.
+      cBind _ "SIM" as (??) "Q".
+      iDestruct "Q" as "[W K]".
+      iApply wsim_fold; iFrame "W". cStepsS.
+      iApply ("K" with "ASM").
+    Qed.
+
+    Lemma wsim_HelpDone_help
+        (reqid : nat) (ret : SAny.t) (Nhelp : option namespace)
+        (Ist : iProp Σ)
+        (ps pt : bool)
+        (ktr_s : Any.t → itree crisE R_s)
+        (itr_t : itree crisE R_t) E1 E2 g :
+      HelpDone reqid ret -∗
+      wsim fl_s fl_t Ist (E1, E2) g R_s R_t RR true pt
+        (ktr_s ()↑) itr_t -∗
+      wsim fl_s fl_t Ist (E1, E2) g R_s R_t RR ps pt
+        (x_ <- ⇓sbox(msk_scp (HelpingOn.scopes mn) msk_true)
+          (⇓smod(sp) (HelpingOn.help mn jobs Nhelp↑));;
+        ktr_s x_)
+        itr_t.
+    Proof.
+      iIntros "#Done K".
+      rewrite /HelpingOn.help. cStepsS.
+      cForceS reqid. cForceS (Some ret). cForceS. iFrame "Done".
+      cStepsS. iApply "K".
     Qed.
   End rules.
 
@@ -209,7 +497,8 @@ Section resource.
     hinv N γ P -∗
     hinv_ownE F =|S n, Ew|={E, E∖↑N}=∗ ⟦P⟧ ∗ hinv_ownE (F∖↑N) ∗
       (⟦P⟧ -∗ hinv_ownE (F∖↑N) =|S n, Ew|={E∖↑N,E}=∗ hinv_ownE F) ∧
-      (=|S n, Ew|={E∖↑N, E}=> (⟦P⟧ -∗ hinv_ownE (F∖↑N) =|S n, Ew|={E}=∗ hinv_ownE F)).
+      (=|S n, Ew|={E∖↑N, E}=>
+        (⟦P⟧ -∗ hinv_ownE (F∖↑N) =|S n, Ew|={E}=∗ hinv_ownE F)).
   Proof.
     iIntros (???) "#Hinv HE".
     iInv "Hinv" as "[[Hexcl $]|HE2]" "close"; cycle 1.

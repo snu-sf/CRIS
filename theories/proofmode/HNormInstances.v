@@ -2,7 +2,43 @@ From CRIS.common Require Import Common.
 From CRIS.modules Require Import FSpec SModTr.
 From CRIS.proofmode Require Import HNormClasses.
 
+(* Fuel bounds structural search, including failed searches for unknown members. *)
+Class HNormSetMember (fuel : nat) (x : string) (s : gset string) : Prop :=
+  { hnorm_set_member : x ∈ s }.
+#[global] Hint Mode HNormSetMember + + + : typeclass_instances.
+
+#[global] Instance HNormSetMember_singleton fuel x :
+  HNormSetMember (S fuel) x {[x]} | 1.
+Proof. constructor. apply elem_of_singleton. reflexivity. Qed.
+
+#[global] Instance HNormSetMember_union_l fuel x s1 s2
+    `{!HNormSetMember fuel x s1} :
+  HNormSetMember (S fuel) x (s1 ∪ s2) | 2.
+Proof. constructor. apply elem_of_union_l. exact (@hnorm_set_member fuel x s1 _). Qed.
+
+#[global] Instance HNormSetMember_union_r fuel x s1 s2
+    `{!HNormSetMember fuel x s2} :
+  HNormSetMember (S fuel) x (s1 ∪ s2) | 3.
+Proof. constructor. apply elem_of_union_r. exact (@hnorm_set_member fuel x s2 _). Qed.
+
+#[global] Instance HNormBool_member_and (x : string) (s : gset string) (b b' : bool)
+    `{Hmem : !HNormSetMember 32 x s, Hbool : !HNormBool b b'} :
+  HNormBool (bool_decide (x ∈ s ∧ b)) b' | 1.
+Proof.
+  destruct Hbool as [<-]. constructor.
+  rewrite bool_decide_and (bool_decide_true _ (@hnorm_set_member 32 x s Hmem)).
+  destruct b; reflexivity.
+Qed.
+
 Section BOOL_INSTANCES.
+
+  (* Scope membership can be provable without computing equality of symbolic keys. *)
+  #[global] Instance HNormBool_elem_of_list_here {A : Type}
+      (x : A) (xs : list A) `{!Decision (x ∈ x :: xs)} :
+    HNormBool (bool_decide (x ∈ x :: xs)) true | 1.
+  Proof.
+    constructor. apply bool_decide_eq_true_2. apply elem_of_list_here.
+  Qed.
 
   #[global] Instance HNormBool_orb_true_l
     a b

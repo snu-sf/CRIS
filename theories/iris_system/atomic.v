@@ -596,6 +596,46 @@ Section lemmas.
   already accounts for semantic atomic updates occuring at both sides, we do not need them here *)
 End lemmas.
 
+Section simple.
+  Context `{!crisG Γ Σ α β τ Hsub Hinv} {X : Type}.
+  Implicit Types (Ist B : iProp Σ) (P : X → iProp Σ)
+    (Q K : X → Any.t → iProp Σ).
+
+  (** A target-only attempt. [B] remains the retry resource selected by
+      the original AU coiteration; this is not a new atomic update. *)
+  Definition atomic_acc_simple n Ew Eo Ei Ist P B Q K : iProp Σ :=
+    =|n, Ew|={Eo, Ei}=>
+      (Ist o==∗ ∃ x, P x ∗
+        ((P x =|n, Ew|={Ei, Eo}=∗ Ist ∗ B) ∧
+         (∀ ret, Q x ret o==∗ =|n, Ew|={Ei, Eo}=> K x ret))).
+
+  Lemma atomic_acc_equiv_simple n Ew Eo Ei Ist P B Q K :
+    atomic_acc n Ew Eo Ei (λ _ : unit, Ist) P B Q
+      (λ _ _, emp)%I (λ _ x _ ret, K x ret) ⊣⊢
+    atomic_acc_simple n Ew Eo Ei Ist P B Q K.
+  Proof.
+    have Hret (R : iProp Σ) : (∃ _ : Any.t, emp ∗ R) ⊣⊢ R.
+    { iSplit.
+      - iIntros "[% [_ $]]".
+      - iIntros "HR". iExists (tt↑). iFrame. }
+    rewrite /atomic_acc /atomic_acc_simple bi.forall_unit.
+    setoid_rewrite Hret. done.
+  Qed.
+End simple.
+
+Global Arguments atomic_acc_simple {Γ Σ α _ Hsub Hinv X}
+  n Ew Eo Ei Ist P B Q K : simpl never.
+Global Typeclasses Opaque atomic_acc_simple.
+
+(** Target-only accessors use the same pre/abort/post/commit layout. [Ist]
+    is supplied when opening the accessor and restored alongside [B] on abort. *)
+Notation "'AACC' '<{' Ist , ∃∃ x , P , 'ABORT' B '}>' @ n , Ew , Eo , Ei '<{' ∀∀ ret , Q , 'COMM' K '}>'" :=
+  (atomic_acc_simple n Ew Eo Ei Ist%I
+    (λ x, P%I) B%I (λ x ret, Q%I) (λ x ret, K%I))
+  (at level 20, n, Ew, Eo, Ei, Ist, P, B, Q, K at level 200,
+   x binder, ret binder,
+   format "'[hv   ' 'AACC'  '<{'  '[' Ist ,  '/' ∃∃  x ,  '/' P ,  '/' ABORT  B  ']'  '}>'  '/' @  '[' n ,  '/' Ew ,  '/' Eo ,  '/' Ei ']'  '/' '<{'  '[' ∀∀  ret ,  '/' Q ,  '/' COMM  K ']'  '}>' ']'") : bi_scope.
+
 (** ProofMode support for atomic updates. *)
 Section proof_mode.
   Context `{!crisG Γ Σ α β τ Hsub Hinv} {X_pub_s X_pub_t : Type}.

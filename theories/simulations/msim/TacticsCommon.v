@@ -347,7 +347,7 @@ Ltac prove_inline_cond :=
       end
     | lazymatch goal with
       | |- ?fl !! ?fn = Some _ =>
-          solve [rewrite_fnsem_lookup fl fn; reflexivity]
+          solve [rewrite_fnsem_lookup fl fn; simpl; reflexivity]
       end
     | solve [simpl_map; rewrite /SB.sandbox_body /=; reflexivity]
     | fail 1 "cInline: unable to resolve the function body lookup"
