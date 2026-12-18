@@ -1,4 +1,4 @@
-From Stdlib Require Import String.
+From Stdlib Require Import String Utf8.
 From CRIS.lib Require Import Coqlib Any ITreelib.
 From CRIS.common Require Import Events.
 
@@ -41,7 +41,7 @@ Module Beh.
 
   Definition safe (b : t) : Prop := forall tr, b tr -> ~ Tr.has_error tr.
 
-  Lemma improves_safe src tgt : improves src tgt -> safe src -> safe tgt.
+  Lemma improves_safe src tgt : improves src tgt → safe src → safe tgt.
   Proof. intros INCL SAFE tr H. exact (SAFE tr (INCL tr H)). Qed.
 
   (* Unlike abort, error has no unconditional rule. Take False admits
